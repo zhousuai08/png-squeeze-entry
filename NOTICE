@@ -1,0 +1,11 @@
+png-squeeze-entry — attribution
+
+- png.mjs and scale.mjs are make.fun's own kit code (MIT), copied verbatim
+  from the png-squeeze-01-run-20261127 kit (program/scorer/checker/png.mjs
+  and program/generator/subject/scale.mjs). Their own headers and licence
+  notices are kept intact inside those files.
+- deflate.mjs and main.ts are original work written for this entry (MIT,
+  see LICENSE).
+- The entry's house baseline for comparison is make.fun's fixed-paeth
+  1.0.0, derived from pngjs 7.0.0 (MIT); it is not shipped in this
+  repository.
