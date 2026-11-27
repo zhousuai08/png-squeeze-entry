@@ -1,6 +1,7 @@
 // main.ts — png-squeeze-01 entry: squeeze each 1280x720 screenshot into the
 // smallest lossless PNG. Node 22 runs this file directly (erasable TypeScript
 // only, so it is written as plain JavaScript).
+// Verified 2026-11-27: three runs write byte-identical output on the practice set.
 //
 // For each instance under /input/<id>/image.png:
 //   1. decode it with the kit's own decoder (png.mjs);
