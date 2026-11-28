@@ -76,3 +76,6 @@ Local run on the practice set:
 ```
 mkdir -p out && MAKEFUN_INPUT_DIR=practice/input MAKEFUN_OUTPUT_DIR=out node main.ts
 ```
+
+The practice input lives in the kit under `practice/input`; the scored set is
+drawn after the deadline, so these numbers are a guide, not a promise.

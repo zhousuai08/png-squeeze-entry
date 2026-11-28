@@ -23,6 +23,7 @@
 // the grading sandbox, so the screen skips brute force, the DEFLATE search
 // is shallower and the refinement pass is gone; the practice set now takes
 // ~22 s here with a kit score of 705,750 (house baseline 420,399).
+// Verified 2026-11-28: two runs on the practice set write byte-identical output.
 
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
