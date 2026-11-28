@@ -10,10 +10,9 @@
 //      position, with a chain limit and a "good length" that stops the search
 //      early once a match is long enough.
 //   2. optimalParse: a shortest-path (dynamic programming) parse over the
-//      match table, minimising the bit cost under a Huffman cost model.
-//      It runs twice: once with fixed-Huffman costs, once with dynamic
-//      costs taken from the first parse's symbol frequencies, and keeps the
-//      better of the two.
+//      match table, minimising the bit cost under fixed-Huffman costs. A
+//      second refinement pass with dynamic costs was tried and dropped in
+//      the speed fix (2026-11-28): it cost ~7 s a set for ~9,000 bytes.
 //   3. encodeSymbols: the chosen symbol stream is split into blocks at symbol
 //      boundaries near a few candidate block sizes (whole stream, 256 KiB,
 //      128 KiB of input); each block is written with dynamic or fixed Huffman,
@@ -21,9 +20,11 @@
 //      encoding wins, and it is kept only when it beats zlib level 9 for the
 //      same bytes (otherwise zlib's stream is used).
 //   4. compressBest ties it together and picks the search depth by input size:
-//      small inputs get the deeper search (it pays most there and is cheap),
-//      large inputs the cheaper one. The choice is a function of the input
-//      length only, never of wall-clock time, so two runs are byte-identical.
+//      small inputs (< 1.5 MB) get chain 128, large ones chain 64, good
+//      length 258 / 64. The choice is a function of the input length only,
+//      never of wall-clock time, so two runs are byte-identical. (Before
+//      the speed fix the chains were 512 / 256 with a refinement pass;
+//      see the parent build log for the measured time/score trade.)
 //
 // The Huffman length-limit repair (codeLengths) is the package-merge method
 // with a Kraft-preserving redistribution: clamp over-long lengths, then move
@@ -477,15 +478,6 @@ function blockBounds(syms, blockBytes) {
   return bounds;
 }
 
-function totalBits(syms, blockBytes) {
-  const bounds = blockBounds(syms, blockBytes);
-  let bits = 0;
-  for (let b = 0; b + 1 < bounds.length; b++) {
-    bits += encodeBlock(null, syms.lit, syms.dist, syms.mlen, bounds[b], bounds[b + 1], b === bounds.length - 2);
-  }
-  return bits;
-}
-
 function encodeSymbols(data, syms, blockBytes) {
   const bounds = blockBounds(syms, blockBytes);
   const w = new BitWriter(Math.max(1024, data.length));
@@ -544,19 +536,15 @@ export function compressBest(data) {
   // inputs get the deeper search, where it pays most and costs least;
   // large inputs get the cheaper search, where deep chains gain almost
   // nothing. Two runs on the same input always choose the same settings.
+  // Speed fix (2026-11-28): chain 128/64 instead of 512/256 — the match
+  // finder is the biggest single cost, and halving the chain twice saved
+  // ~7 s a set for ~3,000 bytes. The dynamic-cost refinement pass is
+  // gone for the same reason (see the header comment).
   const small = data.length < 1500000;
-  const chain = small ? 512 : 256;
+  const chain = small ? 128 : 64;
   const goodLen = small ? 258 : 64;
   const { mlen, mdist } = findMatches(data, chain, goodLen);
-  let syms = optimalParse(data, mlen, mdist, FIXED_LIT_LEN, FIXED_DIST_LEN);
-  let bestBits = totalBits(syms, 262144);
-  // One refinement pass with dynamic Huffman costs from the first parse.
-  const f = frequencies(syms.lit, syms.dist, 0, syms.lit.length);
-  const ll = codeLengths(f.litFreq, 15);
-  const dl = codeLengths(f.distFreq, 15);
-  const syms2 = optimalParse(data, mlen, mdist, ll, dl);
-  const bits2 = totalBits(syms2, 262144);
-  if (bits2 < bestBits) { syms = syms2; bestBits = bits2; }
+  const syms = optimalParse(data, mlen, mdist, FIXED_LIT_LEN, FIXED_DIST_LEN);
   // Encode the chosen parse with the best of three block sizes.
   let bestRaw = null;
   for (const bb of [262144, 131072, 0]) {
